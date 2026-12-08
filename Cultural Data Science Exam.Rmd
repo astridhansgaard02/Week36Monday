@@ -1,0 +1,495 @@
+---
+title: "Cultural Data Science Exam"
+output: html_document
+---
+
+# Libraries (Astrid)
+
+```{r libraries}
+# Load the libraries needed for our data analysis.
+
+# readr is used to import and read CSV files.
+library(readr)
+
+# dplyr is used to filter, select and combine data.
+library(dplyr)
+
+# tidyr is used to restructure datasets.
+library(tidyr)
+
+# ggplot2 is used to create graphs and visualisations.
+library(ggplot2)
+```
+
+## Import Datasets
+
+```{r import-data}
+# Import data with semicolon as separator.
+
+# Import the dataset containing household ownership of different electronic devices.
+# read_csv2() reads CSV files that use semicolons as separators.
+# The imported dataset is stored in "appliances".
+appliances<- read_csv2(
+  "The families possession of home appliances.csv"
+)
+
+# Import the dataset containing membership numbers.
+# The imported dataset is stored in "membership".
+membership<- read_csv2(
+  "Membership for youth.csv"
+)
+```
+
+## Explore Original Datasets
+
+```{r explore-data}
+# View datasets.
+
+# Open the appliances dataset in R's data viewer.
+View(appliances)
+
+# Open the membership dataset in R's data viewer.
+View(membership)
+
+# View columns name og datatypes.
+
+# glimpse() displays the structure of a dataset.
+# It shows the number of rows and columns,
+# column names, data types and example values.
+glimpse(appliances)
+
+# Display the same information for membership.
+glimpse(membership)
+```
+
+## Inspect CSV Files
+
+```{r inspect-csv}
+# Get the first 20 lines in both files using readLines.
+
+#(Caroline)
+
+# Read the first 20 lines of the original appliances file.
+# This helps us inspect the original structure of the CSV.
+# n = 20 specifies the number of lines to read.
+appliances_raw <- readLines(
+  "The families possession of home appliances.csv",
+  n = 20
+)
+
+# Read the first 20 lines of the membership file.
+membership_raw <- readLines(
+  "Membership for youth.csv",
+  n = 20
+)
+
+# Print a heading to identify the appliances data.
+# \n creates a new line.
+cat("APPLIANCES:\n")
+
+# Print the first 20 lines of the appliances file.
+# sep = "\n" places each line on a separate line.
+cat(appliances_raw, sep = "\n")
+
+# Print a heading for the membership data.
+cat("MEMBERSHIP:\n")
+
+# Print the first 20 lines of the membership file.
+cat(membership_raw, sep = "\n")
+```
+
+# (Astrid)
+
+## Clean Datasets
+
+```{r clean-data}
+# Now we want to clean the datasets.
+
+# Import appliances.
+
+# Import the appliances dataset again with specific settings.
+# The result is stored in "appliances_clean".
+appliances_clean <- read_delim(
+  "The families possession of home appliances.csv",
+
+  # Specify semicolons as column separators.
+  delim = ";",
+
+  # Skip the first three introductory lines.
+  skip = 3, # using skip 3 because the first 3 lines is titlenames and spaces
+
+  # Treat ".." and empty cells as missing values (NA).
+  na = c("..", ""),
+
+  # Hide information about detected column types.
+  show_col_types = FALSE
+)
+
+# Import membership.
+
+# Apply the same cleaning settings to the membership dataset.
+membership_clean <- read_delim(
+  "Membership for youth.csv",
+
+  # Specify semicolons as column separators.
+  delim = ";",
+
+  # Skip the first three introductory lines.
+  skip = 3,
+
+  # Convert ".." and empty cells into missing values.
+  na = c("..", ""),
+
+  # Hide information about detected column types.
+  show_col_types = FALSE
+)
+```
+
+## Rename and Check Columns
+
+```{r check-cleaned-data}
+# Giving usable names to columns.
+
+# Rename the first column in appliances_clean to "Variable".
+# [1] refers to the first column.
+names(appliances_clean)[1] <- "Variable"
+
+# Rename the first column in membership_clean to "Variable".
+names(membership_clean)[1] <- "Variable"
+
+# controlling the data.
+
+# Open the cleaned appliances dataset to inspect it.
+View(appliances_clean)
+
+# Open the cleaned membership dataset to inspect it.
+View(membership_clean)
+
+# Giving updated dimensions.
+
+# dim() returns the number of rows and columns.
+dim(appliances_clean)
+
+# Show the dimensions of the membership dataset.
+dim(membership_clean)
+```
+
+# (Caroline)
+
+## Select Smartphone Data
+
+```{r smartphone-data}
+# Choosing the right variables.
+
+# Choosing smartphone.
+
+# Create a new dataset containing smartphone ownership.
+smartphone_data <- appliances_clean %>%
+
+  # Keep only the row where Variable equals "Smartphone".
+  # %>% passes the result to the next function.
+  filter(Variable == "Smartphone") %>%
+
+  # Transform the dataset from wide to long format.
+  # Instead of having one column for each year,
+  # we create separate columns for Year and Smartphone.
+  pivot_longer(
+
+    # Select all columns except Variable.
+    cols = -Variable,
+
+    # Store the original column names (years) in "Year".
+    names_to = "Year",
+
+    # Store the corresponding values in "Smartphone".
+    values_to = "Smartphone"
+
+  ) %>%
+
+  # Keep only the two columns needed for the analysis.
+  select(Year, Smartphone)
+```
+
+## Select Membership Data
+
+```{r membership-data}
+# Choosing memberships.
+
+# Create a dataset containing total outdoor organisation membership.
+membership_data <- membership_clean %>%
+
+  # Keep only "Outdoor activities organisations, total".
+  # Individual organisations are not analysed separately.
+  filter(Variable == "Outdoor activities organisations, total") %>%
+
+  # Transform the data from wide to long format.
+  pivot_longer(
+
+    # Select all columns except Variable.
+    cols = -Variable,
+
+    # Store the original year column names in "Year".
+    names_to = "Year",
+
+    # Store the membership values in "Membership".
+    values_to = "Membership"
+
+  ) %>%
+
+  # Keep only the Year and Membership columns.
+  select(Year, Membership)
+```
+
+## Convert Years and Combine Datasets
+
+```{r combine-data}
+# Convert year to numbers.
+
+# (Astrid)
+# as.integer() is intended to convert years into whole numbers.
+# This allows Year to be used as a numerical predictor.
+smartphone_data$Year <- as.integer(smartphone_data$Year)
+
+# Apply the same conversion to the membership years.
+membership_data$Year <- as.integer(membership_data$Year)
+
+# Combine datasets.
+
+# Combine the datasets using Year as the common variable.
+# left_join() keeps all observations from membership_data and adds matching smartphone observations.
+# If a year has no corresponding smartphone observation, the smartphone value will be missing (NA).
+data <- left_join(
+  membership_data,
+  smartphone_data,
+  by = "Year"
+)
+
+# See the new dataset.
+
+# Open the combined dataset in R's data viewer.
+View(data)
+
+# Print the combined dataset in the console.
+print(data)
+```
+
+## Visualise Smartphone Ownership
+
+```{r smartphone-visualisation}
+# Now we will explore our data visually by making two graphs.
+# 1. the development in possesed smartphones from 2007 to 2023
+# 2. the development in memberships from 2007-2023
+
+#Smartphone.
+
+# Create a graph showing household smartphone ownership.
+ggplot(
+
+  # Use the combined dataset.
+  data,
+
+  # Place Year on the X-axis and Smartphone on the Y-axis.
+  # aes() defines the variables used in the graph.
+  aes(x = Year, y = Smartphone)
+
+) +
+
+  # Add one point for each available yearly observation.
+  # size = 3 controls point size.
+  # na.rm = TRUE excludes missing observations.
+  geom_point(size = 3, na.rm = TRUE) +
+
+  # Connect the observations with a line.
+  geom_line(na.rm = TRUE) +
+
+  # Add a linear regression trend line.
+  # method = "lm" specifies a linear regression model.
+  # se = TRUE displays a confidence band around the line.
+  # na.rm = TRUE excludes missing observations.
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    na.rm = TRUE
+  ) +
+
+  # Control the years shown on the X-axis.
+  # seq() creates a sequence from 2007 to 2023.
+  # by = 1 means every year is included.
+  # limits defines the displayed range.
+  scale_x_continuous(
+    breaks = seq(2007, 2023, by = 1),
+    limits = c(2007, 2023)
+  ) +
+
+  # Add the graph title and axis labels.
+  labs(
+    title = "Development in household smartphone ownership (2007–2023)",
+    x = "Year",
+    y = "Households with smartphones (%)"
+  ) +
+
+  # Apply a minimal visual theme.
+  theme_minimal()
+```
+
+# (Caroline)
+
+## Visualise Membership Numbers
+
+```{r membership-visualisation}
+#Membership.
+
+# Create a graph showing the development in membership numbers.
+ggplot(data, aes(x = Year, y = Membership)) +
+
+  # Add a point for every yearly observation.
+  geom_point(size = 3) +
+
+  # Connect the yearly observations with a line.
+  geom_line() +
+
+  # Add a linear regression trend line.
+  # se = TRUE displays a confidence band around the line.
+  geom_smooth(method = "lm", se = TRUE) +
+
+  # Add the graph title and axis labels.
+  labs(
+    title = "Development in youth and outdoor organisation membership",
+    x = "Year",
+    y = "Membership"
+  ) +
+
+  # Apply a minimal visual theme.
+  theme_minimal()
+```
+
+## Prepare Data for Statistical Analysis
+
+```{r prepare-analysis}
+# Making statistic analysis for results.
+# Making 3 regression models.
+
+# Use the same period for comparison.
+
+# Create a dataset containing only years with available smartphone ownership data.
+# is.na() identifies missing values.
+# ! reverses the condition, so only non-missing values remain.
+# This gives the overlapping period from 2011 to 2023.
+data_analysis <- data %>%
+  filter(!is.na(Smartphone))
+```
+
+## Model 1 – Smartphone Ownership Over Time
+
+```{r model-1}
+# Model 1: Smartphone ownership over time.
+
+# Create a linear regression using lm().
+# Smartphone is the dependent variable (Y).
+# Year is the independent variable (X).
+# The model investigates whether smartphone ownership has increased or decreased over time.
+model1 <- lm(Smartphone ~ Year, data = data_analysis)
+
+# Display the statistical results of Model 1.
+# summary() provides regression coefficients, standard errors, t-values, p-values and R-squared.
+summary(model1)
+```
+
+## Model 2 – Membership Over Time
+
+```{r model-2}
+# Model 2: Membership over time.
+
+# Create a linear regression model.
+# Membership is the dependent variable (Y).
+# Year is the independent variable (X).
+# The model examines whether membership numbers have increased or decreased over time.
+# The full dataset is used because membership data are available for the entire period.
+model2 <- lm(Membership ~ Year, data = data)
+
+# Display the statistical results of Model 2.
+# The regression coefficient shows the estimated annual change.
+# The p-value tests whether the coefficient differs from zero.
+summary(model2)
+```
+
+## Model 3 – Smartphone Ownership and Membership
+
+```{r model-3}
+# Model 3: Association between smartphone ownership and membership.
+
+# Create a linear regression model.
+# Membership is the dependent variable (Y).
+# Smartphone is the independent variable (X).
+# The model investigates whether smartphone ownership is statistically associated with membership numbers.
+# Only years with available smartphone data are included.
+model3 <- lm(Membership ~ Smartphone, data = data_analysis)
+
+# Display the statistical results of Model 3.
+# The regression coefficient indicates the estimated change in membership associated with a one-unit change in smartphone ownership.
+# The p-value tests whether the coefficient differs from zero.
+# R-squared indicates how much variation the model accounts for.
+summary(model3)
+```
+
+## Visualise Smartphone Ownership and Membership
+
+```{r model-3-visualisation}
+# Create a scatterplot showing the relationship between
+# household smartphone ownership and membership numbers.
+
+ggplot(data_analysis, aes(x = Smartphone, y = Membership)) +
+
+  # Add a point for each annual observation.
+  geom_point(size = 3) +
+
+  # Add a linear regression line.
+  # se = TRUE displays a 95% confidence band.
+  geom_smooth(method = "lm", se = TRUE) +
+
+  # Add the graph title and axis labels.
+  labs(
+    title = "Relationship between smartphone ownership and membership",
+    x = "Households with smartphones (%)",
+    y = "Membership (thousands)"
+  ) +
+
+  # Apply a minimal visual theme.
+  theme_minimal()
+```
+
+
+# (Astrid)
+
+## Spearman's Rank Correlation
+
+```{r spearman-correlation}
+# Making a spearman correlation, if needed later.
+
+# Spearman is relevant, because the dataset is relatively small and the method dont require a linear correlation.
+
+# Spearman's rank correlation examines the strength and direction of a monotonic relationship between two variables.
+# Unlike linear regression, it does not require linearity.
+
+cor.test(
+
+  # The first variable is household smartphone ownership.
+  data_analysis$Smartphone,
+
+  # The second variable is membership numbers.
+  data_analysis$Membership,
+
+  # Specify Spearman's rank correlation.
+  method = "spearman",
+
+  # Use an approximate rather than exact p-value calculation.
+  exact = FALSE
+
+)
+
+# The output contains Spearman's rho and a p-value.
+# A negative rho indicates a negative monotonic association.
+# The p-value is used to evaluate statistical significance.
+# Correlation does not establish causality.
+```
+
